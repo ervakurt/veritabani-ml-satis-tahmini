@@ -736,4 +736,4 @@ Biruni Üniversitesi — Yazılım Mühendisliği
 Mevcut PDF ve Medium yazısı önceki sürümü açıklamaktadır; Flask ve Docker geliştirmeleri bu README ve kurulum rehberinde belgelenmiştir.
 
 - [Proje Raporu(PDF)](reports/proje_raporu.pdf)
-- [Medium Makalesi](https://medium.com/p/fe9510b7775c)
+- [Medium Makalesi](https://medium.com/p/15a6f0c6af72)
