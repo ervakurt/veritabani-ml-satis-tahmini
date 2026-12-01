@@ -1,7 +1,8 @@
 
 import streamlit as st
-import psycopg2
-from contextlib import closing
+import requests
+from src.api_client import api_get
+
 
 st.set_page_config(
     page_title="Mağaza Satış Tahmin Sistemi",
@@ -38,27 +39,15 @@ st.markdown("""
 
 
 # PostgreSQL bağlantısı
-def genel_ozet(sifre):
-    with closing(psycopg2.connect(
-        host="localhost",
-        port=5432,
-        database="retail_ml_db",
-        user="postgres",
-        password=sifre,
-        connect_timeout=5
-    )) as conn:
+def genel_ozet():
+    veri = api_get("/api/ozet")
 
-        conn.set_session(readonly=True)
-
-        with conn.cursor() as cur:
-            cur.execute("""
-                SELECT
-                    (SELECT COUNT(*) FROM public.sales),
-                    (SELECT COUNT(*) FROM public.stores),
-                    (SELECT COUNT(*) FROM public.products)
-            """)
-
-            return cur.fetchone()
+    return (
+        veri["satis_kaydi"],
+        veri["magaza_sayisi"],
+        veri["urun_sayisi"],
+        veri["model_sayisi"]
+    )
 
 
 def sayi_formatla(sayi):
@@ -82,12 +71,6 @@ sayfa = st.sidebar.radio(
 st.sidebar.divider()
 
 
-
-try:
-    sifre = st.secrets["postgresql"]["password"]
-except (FileNotFoundError, KeyError):
-    st.error("Veritabanı bağlantı ayarları eksik.")
-    st.stop()
 st.sidebar.caption("PostgreSQL ve Makine Öğrenmesi")
 
 
@@ -106,24 +89,16 @@ if sayfa == "Genel Bakış":
     </div>
     """, unsafe_allow_html=True)
 
-    if not sifre:
-        st.info("Bağlanmak için PostgreSQL şifrenizi giriniz.")
-        st.stop()
-
     try:
-        with st.spinner("Veriler PostgreSQL'den alınıyor..."):
-            satis, magaza, urun = genel_ozet(sifre)
+        with st.spinner("Veriler Flask API'den alınıyor..."):
+            satis, magaza, urun, model = genel_ozet()
 
-        st.sidebar.success("PostgreSQL bağlantısı başarılı")
+        st.sidebar.success("Flask API bağlantısı başarılı")
 
-    except psycopg2.Error:
-        st.error(
-            "Veritabanına bağlanılamadı. "
-            "Şifrenizi ve sunucu durumunu kontrol ediniz."
-        )
+    except requests.RequestException:
+        st.error("Flask API bağlantısı kurulamadı.")
         st.stop()
 
-    st.subheader("Genel Özet")
 
     col1, col2, col3, col4 = st.columns(4)
 
@@ -147,13 +122,14 @@ if sayfa == "Genel Bakış":
 
     col4.metric(
         "Geliştirilen Model",
-        "3",
+        sayi_formatla(model),
         border=True
     )
 
-    st.caption("Veri kaynağı: PostgreSQL — retail_ml_db")
+    st.caption("Veri kaynağı: Flask REST API — PostgreSQL")
 
     st.subheader("Proje İçeriği")
+
 
     sol, sag = st.columns(2)
 
@@ -182,7 +158,7 @@ if sayfa == "Genel Bakış":
 
 elif sayfa == "Satış Tahminleri":
     from src.arayuz_tahminleri import satis_tahminleri
-    satis_tahminleri(sifre)
+    satis_tahminleri()
 
 elif sayfa == "Model Karşılaştırması":
     import pandas as pd
@@ -190,16 +166,31 @@ elif sayfa == "Model Karşılaştırması":
     st.title("Model Karşılaştırması")
     st.caption("Makine öğrenmesi modellerinin test sonuçları")
 
-    veriler = pd.DataFrame({
-        "Model": [
-            "İlk Random Forest",
-            "İyileştirilmiş Random Forest",
-            "HistGradientBoosting"
-        ],
-        "MAE": [15.12, 14.77, 14.81],
-        "RMSE": [32.54, 31.18, 30.75],
-        "R²": [0.695, 0.720, 0.728]
-    })
+    try:
+        veri = api_get("/api/modeller")
+
+        veriler = pd.DataFrame(veri["modeller"])
+
+        veriler = veriler.rename(columns={
+            "model_adi": "Model",
+            "mae": "MAE",
+            "rmse": "RMSE",
+            "r2": "R²"
+        })
+
+        veriler = veriler[["Model", "MAE", "RMSE", "R²"]]
+
+        veriler["Model"] = veriler["Model"].replace({
+            "Random Forest": "İlk Random Forest",
+            "Iyilestirilmis Random Forest":
+                "İyileştirilmiş Random Forest"
+        })
+
+        st.sidebar.success("Flask API bağlantısı başarılı")
+
+    except requests.RequestException:
+        st.error("Flask API bağlantısı kurulamadı.")
+        st.stop()
 
     st.dataframe(veriler, hide_index=True)
 
@@ -227,8 +218,8 @@ elif sayfa == "Model Karşılaştırması":
 
 elif sayfa == "Mağaza Analizi":
     from src.arayuz_magaza import magaza_analizi
-    magaza_analizi(sifre)
+    magaza_analizi()
 
 elif sayfa == "Veritabanı Analizi":
     from src.arayuz_veritabani import veritabani_analizi
-    veritabani_analizi(sifre)
+    veritabani_analizi()

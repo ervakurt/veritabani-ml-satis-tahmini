@@ -1,74 +1,73 @@
-
 import streamlit as st
 import pandas as pd
-import psycopg2
-from psycopg2 import sql
-from contextlib import closing
-from src.arayuz_tahminleri import MODELLER
+import requests
+from src.api_client import api_get
+from src.arayuz_tahminleri import MODELLER, tahminleri_getir
 
 
-def magaza_analizi(sifre):
+def magaza_analizi():
 
     st.title("Mağaza Analizi")
     st.caption("Üç modelin mağaza bazlı satış tahminleri")
 
-    if not sifre:
-        st.info("Lütfen PostgreSQL şifrenizi giriniz.")
-        return
-
     try:
-        with closing(psycopg2.connect(
-            host="localhost",
-            port=5432,
-            database="retail_ml_db",
-            user="postgres",
-            password=sifre,
-            connect_timeout=5
-        )) as conn:
+        with st.spinner("Veriler Flask API'den alınıyor..."):
 
-            conn.set_session(readonly=True)
+            model_verileri = {
+                model: tahminleri_getir(kod)
+                for model, kod in MODELLER.items()
+            }
 
-            with conn.cursor() as cur:
+            if any(df.empty for df in model_verileri.values()):
+                st.warning("Tahmin kaydı bulunamadı.")
+                return
 
-                cur.execute("""
-                    SELECT magaza_id FROM public.satis_tahminleri
-                    INTERSECT
-                    SELECT magaza_id FROM public.satis_tahminleri_rf_iyilestirilmis
-                    INTERSECT
-                    SELECT magaza_id FROM public.satis_tahminleri_hist_gradient
-                    ORDER BY magaza_id
-                """)
+            ortak_magazalar = set.intersection(
+                *[
+                    set(df["magaza_id"])
+                    for df in model_verileri.values()
+                ]
+            )
 
-                magazalar = [satir[0] for satir in cur.fetchall()]
+            magazalar = sorted(ortak_magazalar)
 
-                if not magazalar:
-                    st.warning("Ortak mağaza kaydı bulunamadı.")
-                    return
+        if not magazalar:
+            st.warning("Ortak mağaza kaydı bulunamadı.")
+            return
 
-                magaza = st.selectbox("Mağaza seçiniz", magazalar)
+        magaza = st.selectbox("Mağaza seçiniz", magazalar)
 
-                veriler = []
+        analiz = api_get(f"/api/magaza/{magaza}")
 
-                for model, tablo in MODELLER.items():
+        model_adlari = {
+            kod: ad for ad, kod in MODELLER.items()
+        }
 
-                    cur.execute(
-                        sql.SQL("""
-                            SELECT tahmin_tarihi,
-                                   tahmini_satis::double precision
-                            FROM {}
-                            WHERE magaza_id = %s
-                            ORDER BY tahmin_tarihi
-                        """).format(sql.Identifier("public", tablo)),
-                        (magaza,)
-                    )
+        ozet = pd.DataFrame([
+            {
+                "Model": model_adlari[satir["model"]],
+                "Tahmini Satış": satir["toplam_tahmin"]
+            }
+            for satir in analiz["modeller"]
+        ])
 
-                    for tarih, satis in cur.fetchall():
-                        veriler.append([tarih, model, satis])
+        veriler = []
 
-        st.sidebar.success("PostgreSQL bağlantısı başarılı")
+        for model, df in model_verileri.items():
 
-    except psycopg2.Error:
-        st.error("Veritabanı bağlantısı veya sorgu hatası.")
+            secilen = df[df["magaza_id"] == magaza]
+
+            for satir in secilen.itertuples(index=False):
+                veriler.append([
+                    satir.tahmin_tarihi,
+                    model,
+                    satir.tahmini_satis
+                ])
+
+        st.sidebar.success("Flask API bağlantısı başarılı")
+
+    except requests.RequestException:
+        st.error("Flask API bağlantısı kurulamadı.")
         return
 
     df = pd.DataFrame(
@@ -79,10 +78,6 @@ def magaza_analizi(sifre):
     df["Tarih"] = pd.to_datetime(df["Tarih"])
 
     st.subheader("Toplam Satış Tahminleri")
-
-    ozet = df.groupby(
-        "Model", as_index=False
-    )["Tahmini Satış"].sum()
 
     st.dataframe(ozet.round(2), hide_index=True)
 
@@ -95,4 +90,4 @@ def magaza_analizi(sifre):
         color="Model"
     )
 
-    st.caption("Veri kaynağı: PostgreSQL tahmin tabloları")
+    st.caption("Veri kaynağı: Flask REST API — PostgreSQL")

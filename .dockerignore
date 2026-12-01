@@ -1,0 +1,11 @@
+*
+!Dockerfile
+!requirements-docker.txt
+!app.py
+!backend/
+!backend/api.py
+!src/
+!src/api_client.py
+!src/arayuz_*.py
+!docs/
+!docs/openapi.json

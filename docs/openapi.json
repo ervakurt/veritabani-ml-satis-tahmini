@@ -1,0 +1,307 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Magaza Satis Tahmin Sistemi API",
+    "version": "1.0.0",
+    "description": "Flask, PostgreSQL ve makine ogrenmesi REST API"
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "API durum kontrolu",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Basarili istek",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": "ok"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ozet": {
+      "get": {
+        "summary": "Genel proje ozeti",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Basarili istek",
+            "content": {
+              "application/json": {
+                "example": {
+                  "satis_kaydi": 19454838,
+                  "magaza_sayisi": 144,
+                  "urun_sayisi": 699,
+                  "model_sayisi": 3
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Veritabani sorgusu basarisiz",
+            "content": {
+              "application/json": {
+                "example": {
+                  "hata": "Veritabani sorgusu basarisiz"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tahminler": {
+      "get": {
+        "summary": "Satis tahminlerini getir",
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "description": "Tahmin modeli",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "rf",
+                "rf_iyilestirilmis",
+                "hist_gradient"
+              ],
+              "default": "rf_iyilestirilmis"
+            }
+          },
+          {
+            "name": "magaza",
+            "in": "query",
+            "description": "Magaza kimligi",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "S0085"
+            }
+          },
+          {
+            "name": "baslangic",
+            "in": "query",
+            "description": "Baslangic tarihi",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "default": "2019-11-01"
+            }
+          },
+          {
+            "name": "bitis",
+            "in": "query",
+            "description": "Bitis tarihi",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "default": "2019-12-29"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Basarili istek",
+            "content": {
+              "application/json": {
+                "example": {
+                  "model": "rf_iyilestirilmis",
+                  "kayit_sayisi": 1,
+                  "tahminler": [
+                    {
+                      "magaza_id": "S0085",
+                      "tahmin_tarihi": "2019-11-01",
+                      "tahmin_gunu": 1,
+                      "tahmini_satis": 478.9471
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Gecersiz model veya tarih",
+            "content": {
+              "application/json": {
+                "example": {
+                  "hata": "Gecersiz model veya tarih"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Tahminler alinamadi",
+            "content": {
+              "application/json": {
+                "example": {
+                  "hata": "Tahminler alinamadi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/magaza/{magaza_id}": {
+      "get": {
+        "summary": "Magaza bazli model karsilastirmasi",
+        "parameters": [
+          {
+            "name": "magaza_id",
+            "in": "path",
+            "description": "Magaza kimligi",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "S0085"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Basarili istek",
+            "content": {
+              "application/json": {
+                "example": {
+                  "magaza_id": "S0085",
+                  "modeller": [
+                    {
+                      "model": "rf",
+                      "kayit_sayisi": 59,
+                      "toplam_tahmin": 34475.06,
+                      "gunluk_ortalama": 584.32
+                    },
+                    {
+                      "model": "rf_iyilestirilmis",
+                      "kayit_sayisi": 59,
+                      "toplam_tahmin": 30554.02,
+                      "gunluk_ortalama": 517.86
+                    },
+                    {
+                      "model": "hist_gradient",
+                      "kayit_sayisi": 59,
+                      "toplam_tahmin": 25000.83,
+                      "gunluk_ortalama": 423.74
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Magaza bulunamadi",
+            "content": {
+              "application/json": {
+                "example": {
+                  "hata": "Magaza bulunamadi"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Magaza analizi alinamadi",
+            "content": {
+              "application/json": {
+                "example": {
+                  "hata": "Magaza analizi alinamadi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/modeller": {
+      "get": {
+        "summary": "Model performans karsilastirmasi",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Basarili istek",
+            "content": {
+              "application/json": {
+                "example": {
+                  "modeller": [
+                    {
+                      "model": "rf",
+                      "model_adi": "Random Forest",
+                      "mae": 15.12,
+                      "rmse": 32.54,
+                      "r2": 0.695
+                    },
+                    {
+                      "model": "rf_iyilestirilmis",
+                      "model_adi": "Iyilestirilmis Random Forest",
+                      "mae": 14.77,
+                      "rmse": 31.18,
+                      "r2": 0.72
+                    },
+                    {
+                      "model": "hist_gradient",
+                      "model_adi": "HistGradientBoosting",
+                      "mae": 14.81,
+                      "rmse": 30.75,
+                      "r2": 0.728
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/veritabani": {
+      "get": {
+        "summary": "Veritabani ve indeks performansi",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Basarili istek",
+            "content": {
+              "application/json": {
+                "example": {
+                  "veritabani": "PostgreSQL",
+                  "toplam_tablo_sayisi": 19,
+                  "tablolar": [
+                    {
+                      "tablo": "sales",
+                      "kayit_sayisi": 19454838
+                    }
+                  ],
+                  "indeks_performansi": {
+                    "indeksli_ms": 0.197,
+                    "indekssiz_ms": 260.549
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Veritabani analizi alinamadi",
+            "content": {
+              "application/json": {
+                "example": {
+                  "hata": "Veritabani analizi alinamadi"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

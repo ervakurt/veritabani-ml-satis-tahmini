@@ -1,7 +1,6 @@
-
 # PostgreSQL ve Makine Öğrenmesi ile Mağaza Satış Tahmini
 
-**Python | PostgreSQL 18 | Scikit-learn | Streamlit | Veri Analizi | Machine Learning**
+**Python | PostgreSQL 18 | Scikit-learn | Flask REST API | Streamlit | Postman | Swagger | Docker Compose**
 
 ## 1. Proje Hakkında
 
@@ -9,7 +8,7 @@ Bu projede geçmiş satış verilerini kullanarak mağazaların gelecekteki sat�
 
 PostgreSQL veritabanı ile Python tabanlı makine öğrenmesi modellerini entegre ederek veri aktarımı, veri ön işleme, model eğitimi, performans değerlendirmesi, satış tahmini ve sonuçların görselleştirilmesi aşamalarını gerçekleştirdim.
 
-Ayrıca Streamlit kullanarak satış tahminlerinin ve analiz sonuçlarının görüntülenebildiği web tabanlı bir kullanıcı arayüzü geliştirdim.
+Ayrıca Flask ile REST API, Streamlit ile web tabanlı kullanıcı arayüzü geliştirdim. API isteklerini Postman ve Swagger ile test ettim. PostgreSQL, Flask ve Streamlit servislerini Docker Compose ile ayrı container’larda çalıştırdım.
 
 ### Projenin Öne Çıkan Özellikleri
 
@@ -26,7 +25,10 @@ Ayrıca Streamlit kullanarak satış tahminlerinin ve analiz sonuçlarının gö
 - Streamlit tabanlı kullanıcı arayüzü
 - Model, mağaza ve tarih bazlı filtreleme
 - Tahmin sonuçlarını CSV olarak indirme
-- PostgreSQL üzerinden doğrudan veri gösterimi
+- Flask REST API üzerinden PostgreSQL verilerinin sunulması
+- Altı API endpointi, Postman koleksiyonu ve Swagger UI
+- Docker Compose ile üç servis ve kalıcı PostgreSQL volume
+- Postman ve Docker ortamında 9/9 HTTP durum kodu testi
 
 ## 2. Kullanılan Teknolojiler
 
@@ -41,6 +43,11 @@ Ayrıca Streamlit kullanarak satış tahminlerinin ve analiz sonuçlarının gö
 | psycopg2 | PostgreSQL bağlantısı |
 | joblib | Model kaydetme ve yükleme |
 | Streamlit 1.67.0 | Web tabanlı kullanıcı arayüzü |
+| Flask 3.1.3 | REST API ve backend |
+| requests | Frontend ile API arasındaki HTTP bağlantısı |
+| Postman | Manuel ve otomatik API testleri |
+| Flask-Swagger-UI 5.36.0 / OpenAPI 3.0.3 | API dokümantasyonu ve etkileşimli test |
+| Docker 29.8.0 / Compose 5.5.1 | Servislerin container ortamında çalıştırılması |
 | pgAdmin 4 | Veritabanı yönetimi |
 | Visual Studio Code | Kod geliştirme |
 | Git ve GitHub | Sürüm kontrolü |
@@ -76,28 +83,37 @@ Ham satış verileri 2 Ocak 2017 ile 29 Aralık 2019 tarihleri arasını kapsama
 
 ## 4. Sistem Mimarisi
 
-Proje, veritabanı ve makine öğrenmesi arasında iki yönlü veri akışı sağlayacak şekilde geliştirilmiştir.
+Sistem, veri hazırlama ve model geliştirme katmanı ile tahminlerin kullanıcıya sunulduğu üç katmanlı uygulamadan oluşmaktadır.
+
 ![Sistem Mimarisi](docs/mimari_diyagram.png)
 
 [Düzenlenebilir mimari diyagram (SVG)](docs/mimari_diyagram.svg)
+
+### End-to-end İş Akışı
+
+![End-to-end iş akışı](docs/end_to_end_is_akisi.png)
+
+[Düzenlenebilir iş akış diyagramı (SVG)](docs/end_to_end_is_akisi.svg)
 
 ### Sistem Bileşenleri
 
 | Bileşen | Görevi |
 |---|---|
 | Ham veri dosyaları | Satış, ürün ve mağaza verilerini sağlar |
-| PostgreSQL | Ham verileri, hazırlanan veri setlerini ve tahmin sonuçlarını saklar |
-| Python | Veri aktarımı, model eğitimi ve tahmin işlemlerini gerçekleştirir |
-| Scikit-learn | Makine öğrenmesi algoritmalarını sağlar |
-| Joblib | Eğitilmiş modellerin saklanmasını sağlar |
-| Streamlit | Kullanıcı arayüzünü oluşturur |
-| Web tarayıcısı | Kullanıcının uygulama ile etkileşim kurmasını sağlar |
+| Python, pandas ve scikit-learn | Veri aktarımı, model eğitimi ve tahmin oluşturma |
+| Joblib | Eğitilmiş modelleri saklama ve yükleme |
+| PostgreSQL | Ham verileri, hazırlanan veri setlerini ve tahminleri saklama |
+| Flask | Salt okunur SQL sorguları ve JSON REST API yanıtları |
+| Streamlit | API üzerinden verileri alarak kullanıcıya sunma |
+| Postman ve Swagger | API testleri ve dokümantasyonu |
+| Docker Compose | PostgreSQL, Flask ve Streamlit servislerini yönetme |
+| Docker Volume | PostgreSQL verilerinin kalıcı olarak saklanması |
 
-Sistem yerel bilgisayarda çalışmaktadır. Python ve Streamlit uygulaması PostgreSQL sunucusuna psycopg2 üzerinden TCP/IP bağlantısı ile erişmektedir.
+Kullanıcı tarayıcı üzerinden Streamlit ile etkileşim kurar. Streamlit, Flask API'ye HTTP isteği gönderir. Flask, psycopg2 ile PostgreSQL'e bağlanır ve sonuçları JSON olarak döndürür. Frontend doğrudan veritabanına bağlanmaz.
 
-PostgreSQL bağlantı noktası 5432, Streamlit uygulamasının bağlantı noktası ise 8501'dir.
+Docker ağında frontend `http://api:5000` adresinden backend'e, backend ise `db:5432` adresinden PostgreSQL'e erişir. Yerel bilgisayarda Docker uygulamasının API portu 5002, arayüz portu 8502'dir. PostgreSQL portu host'a yayımlanmaz.
 
-Kullanıcı arayüzü PostgreSQL veritabanına salt okunur işlemlerle erişmektedir.
+Veri aktarımı, SQL ile veri hazırlama, model eğitimi ve tahmin oluşturma Docker dışında gerçekleştirilmiştir. Hazırlanmış PostgreSQL veritabanı `pg_dump` ve `pg_restore` ile Docker'a aktarılmıştır. Docker imajı model eğitimi yapmaz; kaydedilmiş tahminleri sunar.
 
 ## 5. PostgreSQL Entegrasyonu
 
@@ -352,13 +368,14 @@ Bu sonuçlar kullanılan sorguya, önbellek durumuna ve çalışma ortamına öz
 
 Proje için Streamlit kullanılarak web tabanlı bir kullanıcı arayüzü geliştirilmiştir.
 
-Arayüz sade ve koyu temalı olarak tasarlanmıştır.
 
-Satış tahminleri, mağaza analizleri ve kayıt sayıları doğrudan PostgreSQL veritabanından alınmaktadır. Model performans ve indeks performans değerleri ise daha önce gerçekleştirilen ölçümlere dayanmaktadır.
+Satış tahminleri, mağaza analizleri ve kayıt sayıları Flask REST API aracılığıyla PostgreSQL veritabanından alınmaktadır. Model performans ve indeks performans değerleri daha önce gerçekleştirilen ölçümlere dayanmaktadır; bu ölçümler her istekte yeniden yapılmaz.
+
+
 
 ### Arayüz Özellikleri
 
-- Otomatik PostgreSQL bağlantısı
+- Flask REST API bağlantısı
 - Satış, mağaza ve ürün istatistikleri
 - Makine öğrenmesi modeli seçimi
 - Mağaza seçimi
@@ -372,7 +389,7 @@ Satış tahminleri, mağaza analizleri ve kayıt sayıları doğrudan PostgreSQL
 
 ### 12.1. Genel Bakış
 
-Satış, mağaza ve ürün sayıları doğrudan PostgreSQL üzerinden alınmaktadır.
+Satış, mağaza ve ürün sayıları `/api/ozet` endpointi üzerinden alınmaktadır.
 
 Projenin genel bilgileri ve kullanılan makine öğrenmesi modelleri gösterilmektedir.
 
@@ -404,7 +421,7 @@ Tahmin sonuçları tablo şeklinde görüntülenebilir ve CSV olarak indirilebil
 
 Seçilen mağaza için üç modelin toplam ve günlük satış tahminleri karşılaştırılmaktadır.
 
-Veriler doğrudan PostgreSQL tahmin tablolarından alınmaktadır.
+Veriler `/api/magaza/{magaza_id}` ve `/api/tahminler` endpointleri üzerinden PostgreSQL tahmin tablolarından alınmaktadır.
 
 ![Mağaza Analizi](reports/arayuz/magaza_analizi.png)
 
@@ -422,11 +439,17 @@ Daha önce gerçekleştirilen indeksli ve indeks kullanımı kapalı sorgu perfo
 
 ```text
 veritabani_ml_projesi/
+├── backend/
+│   └── api.py
 ├── data/
 ├── docs/
 │   ├── kurulum.md
 │   ├── mimari_diyagram.png
-│   └── mimari_diyagram.svg
+│   ├── mimari_diyagram.svg
+│   ├── end_to_end_is_akisi.png
+│   ├── end_to_end_is_akisi.svg
+│   ├── openapi.json
+│   └── postman_collection.json
 ├── models/
 ├── notebooks/
 ├── reports/
@@ -443,11 +466,16 @@ veritabani_ml_projesi/
 │   ├── analiz_sorgulari.sql
 │   └── performans_analizi.sql
 ├── src/
+│   ├── api_client.py
 │   ├── arayuz_tahminleri.py
 │   ├── arayuz_magaza.py
 │   ├── arayuz_veritabani.py
 │   └── Diger Python kaynak dosyalari
 ├── .gitignore
+├── .dockerignore
+├── Dockerfile
+├── docker-compose.yml
+├── requirements-docker.txt
 ├── app.py
 ├── README.md
 └── requirements.txt
@@ -463,7 +491,13 @@ veritabani_ml_projesi/
 | reports/grafikler | Veri görselleştirmeleri |
 | reports/gunluk_raporlar | Geliştirme ve analiz raporları |
 | sql | Veritabanı şeması, veri hazırlama ve analiz sorguları |
-| docs | Kurulum rehberi |
+| docs | Kurulum rehberi, diyagramlar, OpenAPI ve Postman koleksiyonu |
+| backend/api.py | Flask REST API |
+| src/api_client.py | Frontend HTTP istemcisi |
+| Dockerfile | Backend ve frontend için ortak uygulama imajı |
+| docker-compose.yml | Üç servis ve kalıcı volume yapılandırması |
+| requirements-docker.txt | Container çalışma zamanı paketleri |
+| .dockerignore | Docker build bağlamına dahil edilmeyecek dosyalar |
 | src | Python kaynak kodları |
 | app.py | Streamlit uygulamasının başlangıç dosyası |
 | requirements.txt | Python paket gereksinimleri |
@@ -474,67 +508,84 @@ Ham veri dosyaları ve eğitilmiş modeller GitHub deposuna dahil edilmemiştir.
 
 ### Sistem Gereksinimleri
 
-- Python 3.13
-- PostgreSQL 18
 - Git
-- pgAdmin 4 (isteğe bağlı)
-
-### Projenin İndirilmesi
+- Yerel veri hazırlama ve model eğitimi için Python 3.13 ve PostgreSQL 18
+- Docker ile çalıştırmak için Docker Desktop (Linux container modu) ve Docker Compose
+- pgAdmin 4 ve Postman (isteğe bağlı)
 
 ```bash
 git clone https://github.com/ervakurt/veritabani-ml-satis-tahmini.git
 cd veritabani-ml-satis-tahmini
 ```
 
-### Python Ortamının Hazırlanması
+Ham veriler, eğitilmiş modeller ve veritabanı yedeği GitHub deposuna dahil değildir. İlk kurulumda veri hazırlama ve tahmin oluşturma adımlarının tamamlanması veya uygun bir PostgreSQL yedeğinin sağlanması gerekir. Docker Compose tek başına satış verilerini yüklemez.
+
+**[Ayrıntılı Kurulum ve Çalıştırma Rehberi](docs/kurulum.md)**
+
+### Yerel Çalıştırma (Windows PowerShell)
 
 ```powershell
 python -m venv venv
 .\venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+python -m pip install -r requirements-docker.txt
 ```
 
-### PostgreSQL Bağlantı Bilgileri
+PostgreSQL açık olmalı ve `retail_ml_db` veritabanı hazırlanmış olmalıdır. Flask, `PGPASSWORD` ortam değişkenini veya yerel `.streamlit/secrets.toml` dosyasını kullanır. Şifreyi kaynak koda yazmayın.
 
-| Parametre | Değer |
-|---|---|
-| Host | localhost |
-| Port | 5432 |
-| Database | retail_ml_db |
-| User | postgres |
-
-Veritabanının oluşturulması, ham verilerin aktarılması, SQL sorgularının çalıştırılması, model eğitimi ve satış tahminlerinin kaydedilmesi ayrıntılı kurulum rehberinde açıklanmıştır.
-
-**[Kurulum ve Çalıştırma Rehberi](docs/kurulum.md)**
-
-### Streamlit Bağlantı Ayarları
-
-Arayüzün çalıştırılması için PostgreSQL sunucusu açık olmalı ve gerekli veritabanı tabloları hazırlanmış olmalıdır.
-
-Proje ana dizininde .streamlit isimli bir klasör oluşturulur.
-
-Bu klasör içerisinde secrets.toml isimli bir dosya oluşturulur.
-
-```toml
-[postgresql]
-password = "POSTGRESQL_SIFRENIZ"
-```
-
-Örnek şifre yerine yerel PostgreSQL şifresi yazılmalıdır.
-
-Bu dosya .gitignore ile GitHub deposundan hariç tutulmaktadır.
-
-### Kullanıcı Arayüzünün Başlatılması
+Birinci terminalde Flask:
 
 ```powershell
+python -m flask --app backend.api run --host 127.0.0.1 --port 5001
+```
+
+İkinci terminalde (aynı proje dizini ve etkin sanal ortam):
+
+```powershell
+$env:API_BASE_URL = "http://127.0.0.1:5001"
 python -m streamlit run app.py --server.address 127.0.0.1
 ```
 
-Uygulama adresi:
+### Docker ile Çalıştırma
 
-http://127.0.0.1:8501
+Docker Desktop açık olmalıdır. İlk kurulum için `.env.docker` dosyası oluşturulmalı ve veritabanı yedeği `db` servisine aktarılmalıdır. Ayrıntılı komutlar [kurulum rehberinde](docs/kurulum.md) bulunmaktadır.
 
-Uygulama yerel bilgisayarda çalışmaktadır. GitHub üzerinden kaynak kodlarına ve ekran görüntülerine erişilebilir.
+Veritabanı Docker volume içinde hazır olduğunda:
+
+```powershell
+docker compose --env-file .env.docker up -d --build
+docker compose --env-file .env.docker ps
+```
+
+| Uygulama | Yerel | Docker |
+|---|---|---|
+| Streamlit | http://127.0.0.1:8501 | http://127.0.0.1:8502 |
+| Flask API | http://127.0.0.1:5001 | http://127.0.0.1:5002 |
+| Swagger | http://127.0.0.1:5001/api/docs/ | http://127.0.0.1:5002/api/docs/ |
+
+Durdurmak için `docker compose --env-file .env.docker down` kullanılır. Verilerin korunması için volume silinmemelidir (`down -v` kullanılmamalıdır).
+
+### REST API ve Dokümantasyon
+
+| Metot | Endpoint | Açıklama |
+|---|---|---|
+| GET | `/api/health` | Flask erişilebilirlik kontrolü |
+| GET | `/api/ozet` | Satış, mağaza, ürün ve model sayıları |
+| GET | `/api/tahminler` | Model, mağaza ve tarih bazlı tahminler |
+| GET | `/api/magaza/{magaza_id}` | Mağazanın üç modeldeki tahmin özeti |
+| GET | `/api/modeller` | Önceden ölçülmüş model performansı |
+| GET | `/api/veritabani` | Tablo sayıları ve önceki indeks ölçümleri |
+
+Örnek Docker API isteği:
+
+```text
+http://127.0.0.1:5002/api/tahminler?model=rf_iyilestirilmis&magaza=S0085&baslangic=2019-11-01&bitis=2019-11-30
+```
+
+- [OpenAPI dokümantasyonu](docs/openapi.json)
+- [Postman koleksiyonu](docs/postman_collection.json)
+
+Postman koleksiyonunu içe aktardıktan sonra `base_url` değişkenini yerel kullanım için `http://127.0.0.1:5001`, Docker için `http://127.0.0.1:5002` olarak ayarlayın.
 
 ## 15. Test ve Doğrulama
 
@@ -600,10 +651,10 @@ Aktarım sırasında hata oluşması durumundaki geri alma mekanizması kodda bu
 | Model Karşılaştırması sayfası | Başarılı |
 | Mağaza Analizi sayfası | Başarılı |
 | Veritabanı Analizi sayfası | Başarılı |
-| Otomatik PostgreSQL bağlantısı | Başarılı |
+| Flask API üzerinden veri erişimi | Başarılı |
 | Python sözdizimi kontrolü | Başarılı |
 | Şifre dosyasının Git dışında tutulması | Başarılı |
-| Sekiz PNG ekran görüntüsünün dosya doğrulaması | Başarılı |
+| Önceki sürümün sekiz PNG ekran görüntüsünün dosya doğrulaması | Başarılı |
 
 HistGradientBoosting modelinin arayüzde gösterilen toplam satış tahmini, mağaza sayısı ve kayıt sayısı önceki sonuçlarla eşleşmiştir.
 
@@ -611,31 +662,46 @@ HistGradientBoosting modelinin arayüzde gösterilen toplam satış tahmini, ma�
 
 Son kod düzenlemelerinden sonra mevcut eğitilmiş modeller kullanılmıştır. Modellerin sıfırdan yeniden eğitilmesi gerçekleştirilmemiştir.
 
+### REST API ve Docker Testleri
+
+| Test | Sonuç |
+|---|---|
+| Postman otomatik HTTP durum kodu kontrolleri | 9/9 başarılı |
+| Postman Collection Runner | 4,195 saniye toplam; 330 ms ortalama yanıt süresi |
+| Swagger `/api/ozet` | HTTP 200 ve doğru JSON değerleri |
+| Docker servisleri | PostgreSQL, Flask ve Streamlit çalışıyor |
+| Docker'a aktarılan satış, ürün ve mağaza kayıtları | 19.454.838 / 699 / 144 |
+| Docker'a aktarılan tahminler | Her model için 8.201 kayıt |
+| Container'ları kaldırıp yeniden oluşturma | 19.454.838 satış kaydı korundu |
+| Docker API HTTP durum kodu kontrolleri (Python requests) | 9/9 başarılı |
+
+Dokuz test; altı geçerli istek (200), geçersiz model ve ters tarih aralığı (400) ve bulunmayan mağaza (404) senaryolarını kapsar. Otomatik testler HTTP durum kodlarını kontrol eder; bütün JSON alanlarının veya her veritabanı satırının kapsamlı otomatik doğrulaması değildir. Yanıt içerikleri seçili senaryolarda ayrıca kontrol edilmiştir. İndeks performans değerleri önceki yerel ölçümlerden alınmıştır.
+
 ## 16. Güvenlik ve Yapılandırma
 
-Veritabanı şifresi arayüzün kaynak koduna yazılmamaktadır.
+Veritabanı şifresi frontend kaynak koduna yazılmamaktadır. Flask yerel kullanımda `PGPASSWORD` ortam değişkenini veya `.streamlit/secrets.toml` dosyasını kullanmaktadır. Docker'da şifre `.env.docker` üzerinden sağlanmaktadır.
 
-Streamlit bağlantı şifresi yerel secrets.toml dosyasında saklanmaktadır.
+Flask PostgreSQL bağlantılarında salt okunur oturumlar kullanılmaktadır. SQL sorgularında mağaza ve tarih değerleri parametreli, tablo isimleri ise izin verilen modellerden seçilerek kullanılmaktadır.
 
-Arayüzün PostgreSQL bağlantılarında salt okunur oturumlar kullanılmaktadır.
+Aşağıdaki dosyalar GitHub deposuna dahil edilmez veya proje dizini dışında saklanır:
 
-Model ve mağaza filtrelerinde parametreli SQL sorguları kullanılmaktadır.
+- Ham CSV veri dosyaları ve eğitilmiş model dosyaları
+- Python sanal ortamı ve geçici Python dosyaları
+- `.streamlit/secrets.toml` ve `.env.docker`
+- PostgreSQL yedek dosyaları
 
-Aşağıdaki dosya ve klasörler GitHub deposuna dahil edilmemektedir:
+Docker build bağlamı `.dockerignore` ile gerekli dosyalarla sınırlandırılmıştır. API ve frontend portları yalnızca yerel host'a yayımlanmakta, PostgreSQL portu dışarıya açılmamaktadır.
 
-- Ham veri dosyaları
-- Eğitilmiş model dosyaları
-- Python sanal ortamı
-- Geçici Python dosyaları
-- Streamlit şifre dosyası
+Bu proje yerel geliştirme ve eğitim amaçlıdır. Üretim ortamında ayrı yetkilere sahip veritabanı kullanıcısı, kimlik doğrulama, TLS ve üretime uygun WSGI sunucusu kullanılmalıdır.
 
-Uygulama yerel kullanım için hazırlanmıştır. Üretim ortamında ayrı yetkilere sahip bir veritabanı kullanıcısı ve ek güvenlik mekanizmaları tercih edilmelidir.
 ## 17. Sınırlılıklar ve Gelecek Çalışmalar
 
 - Tahmin sonuçları ilgili dönemin gerçek satış verileriyle karşılaştırılabilir.
 - Kampanya, tatil ve fiyat bilgileri modele dahil edilebilir.
 - Güncel satış verileriyle otomatik tahmin sistemi geliştirilebilir.
-- Yeni bir ortamda uçtan uca kurulum ve model eğitimi test edilebilir.
+- Yeni bir ortamda sıfırdan uçtan uca kurulum ve model eğitimi test edilebilir.
+- Docker çalışma imajı kaydedilmiş tahminleri sunar; veri hazırlama ve model eğitimi imaj dışında yapılır.
+- Tahmin dönemi için gerçek satışlarla ayrıca doğrulama yapılmamıştır.
 
 ## 18. Sonuç
 
@@ -651,9 +717,11 @@ Veritabanı indekslerinin sorgu performansı üzerindeki etkisini inceledim.
 
 Ayrıca Streamlit kullanarak kullanıcıların satış tahminlerini inceleyebildiği, mağaza ve model bazlı karşılaştırmalar yapabildiği web tabanlı bir arayüz geliştirdim.
 
-Bu proje sayesinde veritabanı yönetimi, veri analizi, makine öğrenmesi, model değerlendirme, sorgu optimizasyonu ve kullanıcı arayüzü geliştirme konularında uygulamalı deneyim kazandım.
+Flask ile frontend ve veritabanı arasına bir REST API katmanı ekledim. Postman ve Swagger ile API isteklerini test ettim. Docker Compose kullanarak uygulamayı üç ayrı servis halinde çalıştırdım ve verilerin container yeniden oluşturulduğunda korunduğunu doğruladım.
 
-[Ayrıntılı Proje Raporu](reports/proje_raporu.txt)
+Bu proje sayesinde veritabanı yönetimi, veri analizi, makine öğrenmesi, model değerlendirme, sorgu optimizasyonu, REST API, kullanıcı arayüzü ve container teknolojileri konularında uygulamalı deneyim kazandım.
+
+[Ayrıntılı Proje Raporu (PDF)](reports/proje_raporu.pdf)
 
 ## 19. Geliştirici
 
@@ -664,5 +732,8 @@ Biruni Üniversitesi — Yazılım Mühendisliği
 [GitHub Profili](https://github.com/ervakurt)
 
 ## Proje Raporu ve Medium Yazısı
+
+Mevcut PDF ve Medium yazısı önceki sürümü açıklamaktadır; Flask ve Docker geliştirmeleri bu README ve kurulum rehberinde belgelenmiştir.
+
 - [Proje Raporu(PDF)](reports/proje_raporu.pdf)
 - [Medium Makalesi](https://medium.com/p/fe9510b7775c)

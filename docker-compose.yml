@@ -1,0 +1,44 @@
+name: retail-ml-docker
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: retail_ml_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Password required}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d retail_ml_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    image: retail-ml-app:1.0
+    build: .
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: retail_ml_db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Password required}
+    ports:
+      - "127.0.0.1:5002:5000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    image: retail-ml-app:1.0
+    command: ["python", "-m", "streamlit", "run", "app.py", "--server.address=0.0.0.0"]
+    environment:
+      API_BASE_URL: http://api:5000
+    ports:
+      - "127.0.0.1:8502:8501"
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:

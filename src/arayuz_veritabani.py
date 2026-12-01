@@ -1,87 +1,47 @@
-
 import streamlit as st
 import pandas as pd
-import psycopg2
-from psycopg2 import sql
-from contextlib import closing
+import requests
+from src.api_client import api_get
 
 
-def veritabani_analizi(sifre):
+def veritabani_analizi():
 
     st.title("Veritabanı Analizi")
     st.caption("PostgreSQL tablo yapısı ve sorgu performansı")
 
-    if not sifre:
-        st.warning("Veritabanı bağlantı ayarları eksik.")
-        return
-
-    tablolar = [
-        "sales",
-        "stores",
-        "products",
-        "magaza_gunluk",
-        "yeni_ml_egitim_temiz",
-        "yeni_ml_test",
-        "gelecek_tahmin_verisi",
-        "satis_tahminleri",
-        "satis_tahminleri_rf_iyilestirilmis",
-        "satis_tahminleri_hist_gradient"
-    ]
-
     try:
-        with closing(psycopg2.connect(
-            host="localhost",
-            port=5432,
-            database="retail_ml_db",
-            user="postgres",
-            password=sifre,
-            connect_timeout=5
-        )) as conn:
+        with st.spinner("Veriler Flask API'den alınıyor..."):
+            veri = api_get("/api/veritabani")
 
-            conn.set_session(readonly=True)
+        tablo_sayisi = veri["toplam_tablo_sayisi"]
 
-            with conn.cursor() as cur:
+        df = pd.DataFrame(veri["tablolar"])
 
-                cur.execute("""
-                    SELECT COUNT(*)
-                    FROM information_schema.tables
-                    WHERE table_schema = 'public'
-                    AND table_type = 'BASE TABLE'
-                """)
+        df = df.rename(columns={
+            "tablo": "Tablo",
+            "kayit_sayisi": "Kayıt Sayısı"
+        })
 
-                tablo_sayisi = cur.fetchone()[0]
+        df = df[["Tablo", "Kayıt Sayısı"]]
 
-                veriler = []
+        indeks = veri["indeks_performansi"]
 
-                for tablo in tablolar:
-                    cur.execute(
-                        sql.SQL("SELECT COUNT(*) FROM {}")
-                        .format(sql.Identifier("public", tablo))
-                    )
+        st.sidebar.success("Flask API bağlantısı başarılı")
 
-                    veriler.append([
-                        tablo,
-                        cur.fetchone()[0]
-                    ])
-
-        st.sidebar.success("PostgreSQL bağlantısı başarılı")
-
-    except psycopg2.Error:
-        st.error("Veritabanı bağlantısı veya sorgu hatası.")
+    except requests.RequestException:
+        st.error("Flask API bağlantısı kurulamadı.")
         return
 
     st.metric("Toplam tablo sayısı", tablo_sayisi)
 
     st.subheader("Temel Veritabanı Tabloları")
 
-    df = pd.DataFrame(
-        veriler,
-        columns=["Tablo", "Kayıt Sayısı"]
-    )
-
     st.dataframe(df, hide_index=True)
 
-    st.caption("Kayıt sayıları doğrudan PostgreSQL'den alınmıştır.")
+    st.caption(
+        "Kayıt sayıları Flask API üzerinden "
+        "PostgreSQL'den alınmıştır."
+    )
 
     st.divider()
 
@@ -92,7 +52,10 @@ def veritabani_analizi(sifre):
             "İndeksli",
             "İndeks kullanımı kapalı"
         ],
-        "Süre (ms)": [0.197, 260.549],
+        "Süre (ms)": [
+            indeks["indeksli_ms"],
+            indeks["indekssiz_ms"]
+        ],
         "Bellek Bloğu Erişimi": [64, 3310]
     })
 
@@ -114,3 +77,5 @@ def veritabani_analizi(sifre):
         "Performans değerleri daha önce yapılan üç ölçümün "
         "sonuçlarına dayanmaktadır."
     )
+
+    st.caption("Veri kaynağı: Flask REST API — PostgreSQL")
